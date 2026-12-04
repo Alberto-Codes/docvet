@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -60,7 +60,7 @@ def _maybe_progressbar[V](
     *,
     label: str,
     show: bool,
-) -> Iterator[Iterator[V]]:
+) -> Generator[Iterator[V]]:
     """Wrap items in a typer progress bar, or iterate directly.
 
     Avoids passing ``hidden`` to ``typer.progressbar`` which relies

@@ -3190,7 +3190,7 @@ class TestMcpSubcommand:
     def test_mcp_registered_as_typer_command(self):
         """Structural: 'mcp' is a registered command on the typer app."""
         click_app = typer.main.get_command(app)
-        assert "mcp" in click_app.list_commands(ctx=None)  # ty: ignore[unresolved-attribute]
+        assert "mcp" in click_app.list_commands(ctx=None)  # ty: ignore[missing-attribute]
 
 
 # ---------------------------------------------------------------------------
