@@ -29,6 +29,7 @@ mcp_pkg = pytest.importorskip("mcp")
 
 from mcp import ClientSession  # noqa: E402
 from mcp.client.stdio import StdioServerParameters, stdio_client  # noqa: E402
+from mcp.types import TextContent  # noqa: E402
 
 pytestmark = [
     pytest.mark.integration,
@@ -150,7 +151,8 @@ async def _call_tool(
         timeout=_SERVER_TIMEOUT,
     )
     content_block = result.content[0]
-    return json.loads(content_block.text)  # ty: ignore[unresolved-attribute]
+    assert isinstance(content_block, TextContent)
+    return json.loads(content_block.text)
 
 
 # ---------------------------------------------------------------------------
