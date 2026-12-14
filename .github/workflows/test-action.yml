@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Copy fixture into src/ so docvet --all discovers it
       - name: Stage test fixture for discovery
         run: cp .github/test-fixtures/bad_docstrings.py src/docvet/_test_fixture.py
         shell: bash
@@ -45,6 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Proves the action installs a working griffe extra, and that griffe
       # findings become a non-zero exit. Three things are load-bearing and
       # must not be dropped:
       #   - checks: "griffe" below. The fixture is not griffe-only —
@@ -84,6 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Do not delete this job as redundant. It is deliberately the only one
       # that runs the action on its documented default — no inputs, so
       # checks "all" — and asserts griffe is there. Every other griffe
       # assertion in this workflow passes an explicit checks: "griffe", so
@@ -107,6 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # coverage check on a well-structured repo = 0 findings
       # extend-exclude is intact, so fixture is excluded
       - uses: ./
         with:
