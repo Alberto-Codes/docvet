@@ -26,7 +26,7 @@ _BLOCK_MCP = textwrap.dedent("""\
     # Simulate a base install: the mcp SDK cannot be imported.
     sys.modules["mcp"] = None
     sys.modules["mcp.server"] = None
-    sys.modules["mcp.server.fastmcp"] = None
+    sys.modules["mcp.server.mcpserver"] = None
     """)
 
 
