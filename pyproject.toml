@@ -70,7 +70,7 @@ docs = [
 ]
 
 [project.scripts]
-docvet = "docvet.cli:app"
+docvet = "docvet._entry:main"
 
 [project.urls]
 Homepage = "https://github.com/Alberto-Codes/docvet"

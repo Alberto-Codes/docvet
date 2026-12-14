@@ -154,19 +154,14 @@ def test_griffe_help_when_invoked_shows_correct_description():
 # ---------------------------------------------------------------------------
 
 
-def test_app_when_invoked_with_version_flag_outputs_version_string():
-    result = runner.invoke(app, ["--version"])
-    assert result.exit_code == 0
-    assert "docvet" in result.output
-
-
-def test_app_when_invoked_with_version_flag_includes_version_number():
+@pytest.mark.parametrize("flag", ["--version", "-V", "-v"])
+def test_app_when_invoked_with_version_flag_prints_bare_version(flag):
     import importlib.metadata
 
     expected_version = importlib.metadata.version("docvet")
-    result = runner.invoke(app, ["--version"])
+    result = runner.invoke(app, [flag])
     assert result.exit_code == 0
-    assert expected_version in result.output
+    assert result.output == f"{expected_version}\n"
 
 
 # ---------------------------------------------------------------------------

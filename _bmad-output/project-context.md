@@ -20,7 +20,7 @@ _This file contains domain-specific implementation patterns and non-obvious rule
 - **Testing**: pytest >=9.0 | pytest-cov >=7.0 | pytest-mock >=3.15 | pytest-randomly >=4.0 (test order randomized — no shared state between tests)
 - **Quality**: ruff >=0.11 (lint + format) | ty >=0.0.1a33 (type checker) | docvet check --all (full-strength dogfooding)
 - **CI gates**: ruff check, ruff format --check, ty check, pytest --cov-fail-under=85, docvet check --all
-- **Typer caveats**: Use `list[str]` for repeated options (never `list[Path]` — breaks across versions). `CliRunner` does not support `mix_stderr` in current version. Entry point is `docvet.cli:app` (no `__main__.py`)
+- **Typer caveats**: Use `list[str]` for repeated options (never `list[Path]` — breaks across versions). `CliRunner` does not support `mix_stderr` in current version. Entry point is `docvet._entry:main`, which runs `docvet.cli:app` (no `__main__.py`)
 - **enum.StrEnum**: Used for CLI-facing enums (Python 3.11+ stdlib). Plain `enum.Enum` for internal-only enums
 
 ## Framework Rules (Typer CLI)
@@ -32,7 +32,7 @@ _This file contains domain-specific implementation patterns and non-obvious rule
 - **Let BadParameter bubble**: Never catch `typer.BadParameter` in subcommands — typer handles rendering and exit codes
 - **Repeated flags**: `--files foo.py --files bar.py` (repeated per value), NOT `--files foo.py bar.py` (space-separated)
 - **Subcommand help**: Typer picks up docstring first line as help text — do not duplicate with explicit `help=` parameter
-- **No `__main__.py`**: Entry point wires directly to `docvet.cli:app` via `[project.scripts]`
+- **No `__main__.py`**: Entry point is `docvet._entry:main` via `[project.scripts]`; it answers a lone `--version`/`-V`/`-v` from the leaf module `docvet._version`, then hands everything else to `docvet.cli:app`
 - **Annotated aliases**: Shared CLI options use `Annotated` type aliases at module level — don't inline `typer.Option()` in function signatures
 
 ## AST Utilities Rules (`ast_utils.py`)
@@ -82,7 +82,7 @@ _These patterns address the most common source of bugs in this codebase — corr
 
 ## Critical Don't-Miss Rules
 
-- **Never add `__main__.py`**: Entry point is `[project.scripts]` → `docvet.cli:app`. No indirection layer
+- **Never add `__main__.py`**: Entry point is `[project.scripts]` → `docvet._entry:main` → `docvet.cli:app`. The version fast path is the only indirection; keep `docvet/__init__.py` and `docvet/_version.py` free of imports so it stays fast
 - **Never mock AST nodes**: Use source strings with `ast.parse()` for enrichment/freshness tests
 - **Never put integration fixtures in root conftest**: `tests/conftest.py` = global, `tests/integration/conftest.py` = git-only
 - **Never add runtime deps without approval**: stdlib + typer only. griffe is optional extra

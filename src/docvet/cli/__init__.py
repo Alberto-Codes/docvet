@@ -17,7 +17,10 @@ governed by ``fail-on-unavailable``, which defaults to ``True`` so a
 configured gate that never executed cannot report success; the
 tri-state ``--fail-on-unavailable/--no-fail-on-unavailable`` flag pair
 overrides it for a single run, and ``--no-fail-on-unavailable`` opts
-back out to a warning and exit 0.
+back out to a warning and exit 0.  ``--version``, ``-V`` and ``-v`` print
+the bare version from ``docvet._version``; a lone version flag never
+reaches this module, because the console entry point in ``docvet._entry``
+answers it before the command graph loads.
 
 Examples:
     Run all checks on changed files:
@@ -52,8 +55,7 @@ from __future__ import annotations
 import ast  # noqa: F401 – re-exported for test mocks
 import dataclasses
 import enum
-import importlib.metadata
-import importlib.util
+import importlib.util  # noqa: F401 – re-exported for test mocks
 import os  # noqa: F401 – re-exported for test mocks
 import subprocess  # noqa: F401 – re-exported for test mocks
 import sys
@@ -63,6 +65,7 @@ from typing import Annotated
 
 import typer
 
+from docvet._version import __version__
 from docvet.ast_utils import (
     get_documented_symbols,  # noqa: F401 – re-exported for test mocks
 )
@@ -326,17 +329,20 @@ from ._runners import (  # noqa: E402
 
 
 def _version_callback(value: bool | None) -> None:
-    """Print version and exit.
+    """Print the bare version and exit.
+
+    The console entry point answers a lone version flag before this
+    module loads; this callback covers every other route, such as a
+    version flag combined with other arguments.
 
     Args:
-        value: Whether ``--version`` was passed.
+        value: Whether ``--version``, ``-V`` or ``-v`` was passed.
 
     Raises:
         typer.Exit: After printing the version string.
     """
     if value:
-        version = importlib.metadata.version("docvet")
-        typer.echo(f"docvet {version}")
+        typer.echo(__version__)
         raise typer.Exit()
 
 
@@ -380,6 +386,8 @@ def main(
         bool | None,
         typer.Option(
             "--version",
+            "-V",
+            "-v",
             callback=_version_callback,
             is_eager=True,
             help="Show version.",
@@ -400,7 +408,8 @@ def main(
     authoritative when neither form is passed. The keys it supplied are
     recorded in ``ctx.obj["cli_overrides"]`` so ``docvet config`` can
     name the flag as the value's source instead of mislabelling it as
-    the built-in default.
+    the built-in default. ``--version`` also answers to ``-V`` and
+    ``-v`` and prints the bare version string.
 
     Args:
         ctx: Typer invocation context.

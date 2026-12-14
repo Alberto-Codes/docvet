@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Development
 
-Build system: **uv_build** (PEP 517/518). Entry point: `docvet = "docvet:main"` in `src/docvet/__init__.py`. Published to PyPI as `docvet` v1.0.0.
+Build system: **uv_build** (PEP 517/518). Entry point: `docvet = "docvet._entry:main"`, which answers a lone `--version`/`-V`/`-v` from the leaf module `_version.py` before importing the typer app in `docvet.cli`. Published to PyPI as `docvet` v1.0.0.
 
 ```bash
 # Install in development mode
