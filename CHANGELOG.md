@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/Alberto-Codes/docvet/compare/v3.0.1...v3.1.0) (2026-12-14)
+
+
+### Features
+
+* **mcp:** migrate the MCP server to mcp 2.x ([#537](https://github.com/Alberto-Codes/docvet/issues/537)) ([c63e0e3](https://github.com/Alberto-Codes/docvet/commit/c63e0e3ab45051ffcddbe23bf24a51f5e26f7849)), refs [#435](https://github.com/Alberto-Codes/docvet/issues/435)
+
+
+### Bug Fixes
+
+* **lsp:** allow pygls 3 in the lsp extra ([#538](https://github.com/Alberto-Codes/docvet/issues/538)) ([bcccc4d](https://github.com/Alberto-Codes/docvet/commit/bcccc4d087ec8bde15ac546cd2e45d95d012b17d))
+
 ## [3.0.1](https://github.com/Alberto-Codes/docvet/compare/v3.0.0...v3.0.1) (2026-10-22)
 
 
