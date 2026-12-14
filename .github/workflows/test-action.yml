@@ -3,13 +3,16 @@ on:
   pull_request:
     paths: ['action.yml', '.github/test-fixtures/**', '.github/workflows/test-action.yml']
 
+# Read-only: these jobs only check out the repo and run the local action.
+permissions:
+  contents: read
+
 jobs:
   test-annotations:
     name: Test annotations (findings expected)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # Copy fixture into src/ so docvet --all discovers it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Stage test fixture for discovery
         run: cp .github/test-fixtures/bad_docstrings.py src/docvet/_test_fixture.py
         shell: bash
@@ -24,7 +27,7 @@ jobs:
     name: Test selective checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Stage test fixture for discovery
         run: cp .github/test-fixtures/bad_docstrings.py src/docvet/_test_fixture.py
         shell: bash
@@ -41,8 +44,7 @@ jobs:
     name: Test griffe check runs (findings expected)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # Proves the action installs a working griffe extra, and that griffe
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # findings become a non-zero exit. Three things are load-bearing and
       # must not be dropped:
       #   - checks: "griffe" below. The fixture is not griffe-only —
@@ -81,8 +83,7 @@ jobs:
     name: Test griffe is installed on the default path
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # Do not delete this job as redundant. It is deliberately the only one
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # that runs the action on its documented default — no inputs, so
       # checks "all" — and asserts griffe is there. Every other griffe
       # assertion in this workflow passes an explicit checks: "griffe", so
@@ -105,8 +106,7 @@ jobs:
     name: Test clean run (zero findings)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      # coverage check on a well-structured repo = 0 findings
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # extend-exclude is intact, so fixture is excluded
       - uses: ./
         with:
@@ -116,7 +116,7 @@ jobs:
     name: Test version pinning
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./
         with:
           docvet-version: "1.9.0"
@@ -152,7 +152,7 @@ jobs:
     name: Test Python version selection
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./
         with:
           python-version: "3.13"

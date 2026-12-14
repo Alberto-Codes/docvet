@@ -16,6 +16,10 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore(ci)"
+    ignore:
+      # The dogfood job is pinned to the last 1.x action on purpose; moving
+      # it is a decision, not a routine bump.
+      - dependency-name: "Alberto-Codes/docvet"
     groups:
       actions:
         patterns: ["*"]
