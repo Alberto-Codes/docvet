@@ -570,15 +570,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-docs = [
-    { name = "mkdocs" },
-    { name = "mkdocs-gen-files" },
-    { name = "mkdocs-literate-nav" },
-    { name = "mkdocs-macros-plugin" },
-    { name = "mkdocs-material" },
-    { name = "mkdocs-section-index" },
-    { name = "mkdocstrings", extra = ["python"] },
-]
 griffe = [
     { name = "griffelib" },
 ]
@@ -606,22 +597,24 @@ dev = [
     { name = "ty" },
     { name = "yamllint" },
 ]
+docs = [
+    { name = "mkdocs" },
+    { name = "mkdocs-gen-files" },
+    { name = "mkdocs-literate-nav" },
+    { name = "mkdocs-macros-plugin" },
+    { name = "mkdocs-material" },
+    { name = "mkdocs-section-index" },
+    { name = "mkdocstrings", extra = ["python"] },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "griffelib", marker = "extra == 'griffe'", specifier = ">=2.2,<3" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0,<3" },
-    { name = "mkdocs", marker = "extra == 'docs'", specifier = ">=1.6,<2" },
-    { name = "mkdocs-gen-files", marker = "extra == 'docs'", specifier = ">=0.6" },
-    { name = "mkdocs-literate-nav", marker = "extra == 'docs'", specifier = ">=0.6" },
-    { name = "mkdocs-macros-plugin", marker = "extra == 'docs'", specifier = ">=1.0" },
-    { name = "mkdocs-material", marker = "extra == 'docs'", specifier = ">=9.6" },
-    { name = "mkdocs-section-index", marker = "extra == 'docs'", specifier = ">=0.3" },
-    { name = "mkdocstrings", extras = ["python"], marker = "extra == 'docs'", specifier = ">=1.0" },
     { name = "pygls", marker = "extra == 'lsp'", specifier = ">=2.0,<4" },
-    { name = "typer", specifier = ">=0.9" },
+    { name = "typer", specifier = ">=0.15.4" },
 ]
-provides-extras = ["griffe", "lsp", "mcp", "docs"]
+provides-extras = ["griffe", "lsp", "mcp"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -639,6 +632,15 @@ dev = [
     { name = "ruff", specifier = ">=0.11" },
     { name = "ty", specifier = ">=0.0.1a33" },
     { name = "yamllint", specifier = ">=1.38" },
+]
+docs = [
+    { name = "mkdocs", specifier = ">=1.6,<2" },
+    { name = "mkdocs-gen-files", specifier = ">=0.6" },
+    { name = "mkdocs-literate-nav", specifier = ">=0.6" },
+    { name = "mkdocs-macros-plugin", specifier = ">=1.0" },
+    { name = "mkdocs-material", specifier = ">=9.6" },
+    { name = "mkdocs-section-index", specifier = ">=0.3" },
+    { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0" },
 ]
 
 [[package]]
