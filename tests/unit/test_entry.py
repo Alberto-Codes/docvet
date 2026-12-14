@@ -124,3 +124,54 @@ def test_version_flag_with_other_arguments_still_prints_bare_version():
 
     assert result.returncode == 0
     assert result.stdout == f"{__version__}\n"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["-v", "check", "--all"], ["--quiet", "-v"], ["--format", "json", "-v"]],
+    ids=["before-command", "after-quiet", "after-format"],
+)
+def test_dash_v_with_other_arguments_is_a_usage_error_not_a_version(argv):
+    result = subprocess.run(
+        [sys.executable, "-c", "from docvet._entry import main; main()", *argv],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "No such option: -v" in result.stderr
+
+
+def test_dir_lists_finding_before_first_access():
+    script = "import docvet; print('Finding' in dir(docvet))"
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=False
+    )
+
+    assert result.stdout.strip() == "True"
+
+
+def test_finding_is_a_plain_module_attribute_after_first_access():
+    script = (
+        "import docvet\n"
+        "before = 'Finding' in vars(docvet)\n"
+        "docvet.Finding\n"
+        "print(before, 'Finding' in vars(docvet), 'Finding' in dir(docvet))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=False
+    )
+
+    assert result.stdout.strip() == "False True True"
+
+
+def test_dir_lists_finding_and_dunder_all_in_process():
+    import docvet
+
+    names = dir(docvet)
+
+    assert "Finding" in names
+    assert "__all__" in names
+    assert names == sorted(names)

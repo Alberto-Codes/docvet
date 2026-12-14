@@ -154,7 +154,15 @@ def test_griffe_help_when_invoked_shows_correct_description():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("flag", ["--version", "-V", "-v"])
+def test_app_rejects_dash_v_before_a_command_instead_of_printing_version():
+    result = runner.invoke(app, ["-v", "check", "--all"])
+
+    assert result.exit_code == 2
+    assert "No such option: -v" in result.output
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize("flag", ["--version", "-V"])
 def test_app_when_invoked_with_version_flag_prints_bare_version(flag):
     import importlib.metadata
 

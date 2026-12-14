@@ -14,7 +14,8 @@ not available in single-file LSP mode.
 
 Attributes:
     DOCS_BASE_URL: Base URL for rule documentation pages.
-    server: The pygls ``LanguageServer`` instance.
+    server: The pygls ``LanguageServer`` instance, which reports
+        docvet's own version to editors.
 
 Examples:
     Start the server on stdio (typically invoked by an editor):
@@ -44,6 +45,7 @@ from urllib.parse import unquote, urlparse
 from lsprotocol import types
 from pygls.lsp.server import LanguageServer
 
+from docvet._version import __version__
 from docvet.checks import Finding, check_coverage, check_enrichment, check_griffe_compat
 from docvet.config import DocvetConfig, load_config
 
@@ -58,7 +60,7 @@ _CATEGORY_TO_SEVERITY: dict[str, types.DiagnosticSeverity] = {
 
 server = LanguageServer(
     name="docvet",
-    version="1",
+    version=__version__,
     text_document_sync_kind=types.TextDocumentSyncKind.Full,
 )
 

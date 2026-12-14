@@ -36,7 +36,9 @@ def main() -> None:
     Only a single version flag with no other arguments takes the fast
     path. Every other invocation, including a version flag combined
     with other arguments, is handed to the typer application so it
-    stays the one owner of argument parsing.
+    stays the one owner of argument parsing. There ``--version`` and
+    ``-V`` still print the version, while ``-v`` is an unknown option:
+    ``docvet -v check`` must not skip the check and exit 0.
 
     Examples:
         Wire it up as the console script in ``pyproject.toml``:

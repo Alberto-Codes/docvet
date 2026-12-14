@@ -17,7 +17,7 @@ docvet [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS]
 | `--output` | `PATH` | stdout | Write report to file |
 | `--fail-on-unavailable` / `--no-fail-on-unavailable` | flag | on | Exit 1 when a check listed in `fail-on` could not run. Either form overrides config for that run; config stays authoritative when neither is passed. See [Checks that cannot run](ci-integration.md#checks-that-cannot-run) |
 | `--config` | `PATH` | auto-detected | Path to `pyproject.toml` |
-| `--version` / `-V` / `-v` | flag | | Print the bare version (e.g. `3.1.0`) and exit. A lone version flag is answered before the rest of the CLI loads |
+| `--version` / `-V` | flag | | Print the bare version (e.g. `3.2.0`) and exit. On its own, `docvet -v` does the same, and a lone version flag is answered before the rest of the CLI loads. Next to a command, `-v` is rejected as an unknown option (exit 2) rather than read as a version request, so `docvet -v check` cannot skip the check |
 
 Global options go before the subcommand: `docvet --summary check --all` works, while `docvet check --all --summary` is rejected with `No such option`. The exception is `--verbose` and `--quiet`, which the check subcommands and `fix` also accept after the subcommand name (see [Quality Summary](#quality-summary-summary) below).
 
@@ -97,11 +97,11 @@ help[1]:
 
 | Situation | Hint |
 |-----------|------|
-| Findings that `docvet fix` can scaffold | `docvet fix --dry-run`, with the same file selection as the run |
-| No changed or staged Python files | The same command with `--all` |
-| A check that could not run | Why it did not run, and its remedy |
+| Sections that `docvet fix` would insert | `docvet fix --dry-run`, with the same file selection as the run |
+| No changed or staged Python files | The same command with `--all` (never for `docvet fix`, which would write to every file) |
+| A check the config gates on could not run | Why it did not run, and its remedy |
 
-Suggested commands carry the run's file selection and `--config` path forward. A run whose output already answers the question — no findings, or only findings that need a hand-written fix — prints no hints, and at most three are shown.
+Suggested commands carry the run's file selection, `--config` path, `--format`, and freshness `--mode` forward. The fix hint counts only what `docvet fix` would really insert: function and class docstrings missing a section. Findings against a module docstring, or any other finding that needs a hand-written fix, produce no hint, so following a hint always does something. A check that was skipped with nothing gating on it produces none either. At most three hints are shown.
 
 Hints follow the findings on stdout in terminal format and are the `help` array in JSON. `--quiet` drops them from terminal output; JSON always includes the array. Markdown output and `--output` reports carry none.
 
@@ -220,13 +220,13 @@ When both `--quiet` and `--verbose` are specified, `--quiet` wins.
 
 ## Output Tiers
 
-docvet uses a three-tier output model. Findings always go to **stdout**; metadata goes to **stderr**.
+docvet uses a three-tier output model. Findings always go to **stdout**, followed by [next-step hints](#next-step-hints) when the run leaves an obvious follow-up; metadata goes to **stderr**.
 
 | Tier | Trigger | stderr | stdout |
 |------|---------|--------|--------|
 | Quiet | `-q` / `--quiet` | *(nothing)* | Findings only |
-| Default | *(no flags)* | Summary line | Findings only |
-| Verbose | `--verbose` | File count + per-check timing + summary | Findings only |
+| Default | *(no flags)* | Summary line | Findings, then hints |
+| Verbose | `--verbose` | File count + per-check timing + summary | Findings, then hints |
 
 Parse and availability warnings always appear regardless of output tier.
 

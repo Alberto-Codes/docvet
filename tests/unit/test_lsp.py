@@ -406,3 +406,12 @@ class TestUriToPath:
     def test_uri_with_encoded_spaces(self) -> None:
         result = _uri_to_path("file:///home/user/my%20project/app.py")
         assert result == Path("/home/user/my project/app.py")
+
+
+class TestServerIdentity:
+    def test_reports_docvet_name_and_version(self) -> None:
+        from docvet._version import __version__
+        from docvet.lsp import server
+
+        assert server.name == "docvet"
+        assert server.version == __version__

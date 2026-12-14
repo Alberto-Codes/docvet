@@ -24,7 +24,8 @@ Python encoding detection and reports incomplete input analysis through
 additive run metadata, preserving legacy error fields and selection counts.
 
 Attributes:
-    mcp_server: The MCPServer instance.
+    mcp_server: The MCPServer instance, which reports docvet's own
+        version to clients.
     _RULE_TO_CHECK: Dict mapping rule names to their check module,
         re-exported from :mod:`docvet.rules`.
 
@@ -58,6 +59,7 @@ import subprocess  # noqa: F401 - kept reachable as docvet.mcp.subprocess
 from dataclasses import asdict
 from pathlib import Path
 
+from docvet._version import __version__
 from docvet.checks import Finding, PresenceStats, check_coverage
 from docvet.config import _VALID_CHECK_NAMES, DocvetConfig
 from docvet.discovery import DiscoveryMode, discover_files
@@ -315,7 +317,7 @@ def _invalid_target(target: Path, message: str, cache: SourceCache) -> str:
 # MCP server
 # ---------------------------------------------------------------------------
 
-mcp_server = MCPServer("docvet")
+mcp_server = MCPServer("docvet", version=__version__)
 
 
 @mcp_server.tool()

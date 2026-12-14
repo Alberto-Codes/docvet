@@ -9,7 +9,7 @@ from typing import Literal
 import pytest
 
 from docvet.checks import Finding
-from docvet.checks.fix import scaffold_missing_sections
+from docvet.checks.fix import count_scaffoldable_sections, scaffold_missing_sections
 
 pytestmark = pytest.mark.unit
 
@@ -537,3 +537,90 @@ class TestPhysicalLineOffsets:
         expected = newline.join([*lines[:7], *self._RAISES, *lines[7:]]) + newline
         assert result == expected
         ast.parse(result)
+
+
+class TestCountScaffoldableSections:
+    _SOURCE = textwrap.dedent(
+        '''\
+        """Module docstring."""
+
+
+        def one(x):
+            """Do one thing."""
+            raise ValueError(x)
+
+
+        def two():
+            """Do two things.
+
+            Raises:
+                ValueError: Always.
+            """
+            raise ValueError
+            yield 1
+
+
+        def bare():
+            raise ValueError
+        '''
+    )
+
+    def _count(self, findings: list[Finding]) -> int:
+        return count_scaffoldable_sections(ast.parse(self._SOURCE), findings)
+
+    def test_no_findings_counts_zero(self):
+        assert self._count([]) == 0
+
+    def test_function_finding_counts_one(self):
+        assert self._count([_finding(line=4)]) == 1
+
+    def test_module_level_finding_counts_zero(self):
+        findings = [
+            _finding(line=1, rule="missing-examples"),
+            _finding(line=1, rule="missing-cross-references"),
+        ]
+
+        assert self._count(findings) == 0
+
+    def test_section_already_present_counts_zero(self):
+        assert self._count([_finding(line=9)]) == 0
+
+    def test_symbol_without_docstring_counts_zero(self):
+        assert self._count([_finding(line=19)]) == 0
+
+    def test_unmapped_rule_counts_zero(self):
+        assert self._count([_finding(line=4, rule="missing-docstring")]) == 0
+
+    def test_two_rules_for_one_section_count_once(self):
+        findings = [
+            _finding(line=4, rule="missing-attributes"),
+            _finding(line=4, rule="missing-typed-attributes"),
+        ]
+
+        assert self._count(findings) == 1
+
+    def test_mixed_findings_count_only_what_scaffolding_inserts(self):
+        findings = [
+            _finding(line=1, rule="missing-examples"),
+            _finding(line=4),
+            _finding(line=9),
+            _finding(line=9, rule="missing-yields"),
+            _finding(line=19),
+        ]
+
+        assert self._count(findings) == 2
+
+    def test_count_matches_headers_the_scaffolder_adds(self):
+        findings = [
+            _finding(line=1, rule="missing-examples"),
+            _finding(line=4),
+            _finding(line=9, rule="missing-yields"),
+        ]
+
+        modified = _scaffold(self._SOURCE, findings)
+
+        added_raises = modified.count("Raises:") - self._SOURCE.count("Raises:")
+        added_yields = modified.count("Yields:") - self._SOURCE.count("Yields:")
+        assert (added_raises, added_yields) == (1, 1)
+        assert "Examples:" not in modified
+        assert self._count(findings) == added_raises + added_yields
