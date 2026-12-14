@@ -24,7 +24,7 @@ Python encoding detection and reports incomplete input analysis through
 additive run metadata, preserving legacy error fields and selection counts.
 
 Attributes:
-    mcp_server: The FastMCP server instance.
+    mcp_server: The MCPServer instance.
     _RULE_TO_CHECK: Dict mapping rule names to their check module,
         re-exported from :mod:`docvet.rules`.
 
@@ -76,7 +76,7 @@ from ._runner import (
 )
 
 try:
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 except ImportError as exc:
     msg = "MCP server requires the mcp extra: pip install docvet[mcp]"
     raise ImportError(msg) from exc
@@ -315,7 +315,7 @@ def _invalid_target(target: Path, message: str, cache: SourceCache) -> str:
 # MCP server
 # ---------------------------------------------------------------------------
 
-mcp_server = FastMCP("docvet")
+mcp_server = MCPServer("docvet")
 
 
 @mcp_server.tool()
@@ -436,7 +436,7 @@ def docvet_rules() -> str:
 def start_server() -> None:
     """Start the MCP server on stdio.
 
-    Starts the FastMCP server in stdio mode. Configuration is loaded
+    Starts the MCPServer in stdio mode. Configuration is loaded
     per-request by each tool handler. This function blocks until the
     client disconnects.
 

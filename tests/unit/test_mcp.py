@@ -401,7 +401,7 @@ class TestImportErrorGuard:
         # Block mcp import using sys.modules sentinel
         sys.modules["mcp"] = None
         sys.modules["mcp.server"] = None
-        sys.modules["mcp.server.fastmcp"] = None
+        sys.modules["mcp.server.mcpserver"] = None
 
         try:
             importlib.import_module("docvet.mcp")
