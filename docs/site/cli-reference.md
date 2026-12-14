@@ -65,7 +65,10 @@ The `--format json` option produces a structured JSON object for programmatic co
     "exit_code": 1,
     "exit_reason": "checks configured in fail-on have findings: enrichment",
     "unavailable_checks": []
-  }
+  },
+  "help": [
+    "Run `docvet fix --dry-run --all` to preview scaffolds for 1 missing section"
+  ]
 }
 ```
 
@@ -74,8 +77,33 @@ The `--format json` option produces a structured JSON object for programmatic co
 - The `summary` object includes `total`, `by_category` (with `required`, `recommended`, and `scaffold` counts), `files_checked`, and the unique-path counts `files_attempted`, `files_analyzed`, and `files_failed` described under [Input failures and incomplete analysis](#input-failures-and-incomplete-analysis).
 - A `suppressed` array is included containing findings that were suppressed by inline `# docvet: ignore` comments. Each entry has the same seven fields as a finding.
 - A `run` object reports the outcome of the run itself: `status` (`"passed"`, `"findings"`, `"unavailable"`, or `"incomplete"`), `exit_code`, `exit_reason`, and an `unavailable_checks` array listing every check that could not execute. `status` names **which condition blocked the run**, not everything that happened — a run blocked by a gate that could not execute reports `"unavailable"` even when it also has findings, and `exit_reason` then names both facts. Read `summary.total` to decide whether there is anything to fix, regardless of `status`. See [Checks that cannot run](ci-integration.md#checks-that-cannot-run).
+- A `help` array carries [next-step hints](#next-step-hints): one-line suggestions for what to run next. It is empty when the output needs no follow-up.
 - Whitespace and indentation are not part of the schema contract — always parse with a JSON parser.
 - Exit codes: `0` when no active (non-suppressed) findings match a `fail_on` check, `1` when active findings exist in a `fail_on` check — or when a `fail_on` check could not run at all, unless the project set `fail-on-unavailable = false`. Input failures always exit 1; `run.status` distinguishes `findings`, `unavailable`, and `incomplete`.
+
+
+### Next-step hints
+
+When a run leaves an obvious follow-up, docvet names it as a complete command, so an agent (or a person) does not need a second trip through `--help` to find it:
+
+```text
+src/app/utils.py:42: missing-raises Function 'validate' raises ValueError but has no Raises: section [required]
+
+1 findings (1 required, 0 recommended)
+
+help[1]:
+  Run `docvet fix --dry-run --all` to preview scaffolds for 1 missing section
+```
+
+| Situation | Hint |
+|-----------|------|
+| Findings that `docvet fix` can scaffold | `docvet fix --dry-run`, with the same file selection as the run |
+| No changed or staged Python files | The same command with `--all` |
+| A check that could not run | Why it did not run, and its remedy |
+
+Suggested commands carry the run's file selection and `--config` path forward. A run whose output already answers the question — no findings, or only findings that need a hand-written fix — prints no hints, and at most three are shown.
+
+Hints follow the findings on stdout in terminal format and are the `help` array in JSON. `--quiet` drops them from terminal output; JSON always includes the array. Markdown output and `--output` reports carry none.
 
 ### Input failures and incomplete analysis
 

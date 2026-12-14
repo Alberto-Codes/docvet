@@ -371,6 +371,7 @@ def format_json(
     files_analyzed: int | None = None,
     files_failed: int = 0,
     diffs: Sequence[tuple[str, str, str]] | None = None,
+    next_steps: Sequence[str] | None = None,
 ) -> str:
     """Format findings as a structured JSON object.
 
@@ -389,6 +390,8 @@ def format_json(
     object is added carrying ``status``, ``exit_code``, ``exit_reason``,
     and an ``unavailable_checks`` array (empty when every check ran),
     so consumers can tell a clean run from one that skipped a check.
+    When *next_steps* is provided, a ``help`` array of one-line hints
+    is added, empty when the output needs no follow-up.
     Always returns a valid JSON object, even when there are no findings.
 
     Args:
@@ -397,6 +400,8 @@ def format_json(
         files_analyzed: Unique inputs successfully consumed by analysis.
         files_failed: Unique inputs with processing failures.
         diffs: Dry-run source replacements, without filesystem mutation.
+        next_steps: Hints for what to run next, emitted as the ``help``
+            array, or *None* to omit the key.
         findings: List of findings to format.
         file_count: Number of files that were checked.
         presence_stats: Aggregate presence coverage stats, or *None*
@@ -500,6 +505,8 @@ def format_json(
             {"file": path, "original": original, "modified": modified}
             for path, original, modified in diffs
         ]
+    if next_steps is not None:
+        obj["help"] = list(next_steps)
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
 

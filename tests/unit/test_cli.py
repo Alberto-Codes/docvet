@@ -2139,6 +2139,7 @@ class TestOutputAndExit:
             files_analyzed=5,
             files_failed=0,
             diffs=None,
+            next_steps=[],
             run=self.passed_outcome,
             unavailable=(),
             input_errors=(),
@@ -2161,6 +2162,7 @@ class TestOutputAndExit:
             files_analyzed=5,
             files_failed=0,
             diffs=None,
+            next_steps=[],
             run=self.passed_outcome,
             unavailable=(),
             input_errors=(),
@@ -3177,10 +3179,14 @@ class TestMcpSubcommand:
 
     def test_successful_invocation_calls_start_server(self, mocker):
         """Successful import calls start_server once."""
-        mock_start = mocker.patch("docvet.mcp.start_server")
+        # A stand-in module, not a patch on the real one: importing the mcp
+        # SDK for the first time under this file's autouse Path.read_bytes
+        # mock fails, which made the test pass or fail with test order.
+        fake_mcp = mocker.MagicMock()
+        mocker.patch.dict("sys.modules", {"docvet.mcp": fake_mcp})
         result = runner.invoke(app, ["mcp"])
         assert result.exit_code == 0
-        mock_start.assert_called_once_with()
+        fake_mcp.start_server.assert_called_once_with()
 
     def test_mcp_registered_as_typer_command(self):
         """Structural: 'mcp' is a registered command on the typer app."""
