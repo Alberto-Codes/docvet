@@ -70,21 +70,10 @@ jobs:
           fi
           echo "Version ${TAG_VERSION} matches — OK"
 
+      # Installs the wheel bare and with every extra, runs real commands,
+      # and checks the metadata, so a broken extra fails here, before upload.
       - name: Install and verify wheel
-        run: |
-          uv venv /tmp/smoke --python 3.12
-          SMOKE=/tmp/smoke/bin
-          uv pip install --python "$SMOKE/python" dist/*.whl
-          INSTALLED=$("$SMOKE/docvet" --version)
-          echo "Installed version: $INSTALLED"
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          if [[ "$INSTALLED" != *"$TAG_VERSION"* ]]; then
-            echo "::error::Installed version '$INSTALLED' doesn't contain tag version '$TAG_VERSION'"
-            exit 1
-          fi
-          echo "Version match — OK"
-          "$SMOKE/docvet" check --help > /dev/null
-          echo "CLI entry point — OK"
+        run: .github/scripts/smoke-wheel.sh dist/*.whl "${GITHUB_REF_NAME#v}"
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
