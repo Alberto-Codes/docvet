@@ -17,10 +17,12 @@ governed by ``fail-on-unavailable``, which defaults to ``True`` so a
 configured gate that never executed cannot report success; the
 tri-state ``--fail-on-unavailable/--no-fail-on-unavailable`` flag pair
 overrides it for a single run, and ``--no-fail-on-unavailable`` opts
-back out to a warning and exit 0.  ``--version``, ``-V`` and ``-v`` print
-the bare version from ``docvet._version``; a lone version flag never
-reaches this module, because the console entry point in ``docvet._entry``
-answers it before the command graph loads.
+back out to a warning and exit 0.  ``--version`` and ``-V`` print the
+bare version from ``docvet._version``; a lone version flag, ``-v``
+included, never reaches this module, because the console entry point in
+``docvet._entry`` answers it before the command graph loads.  ``-v``
+next to a command is rejected as an unknown option rather than read as
+a version request.
 
 Examples:
     Run all checks on changed files:
@@ -338,10 +340,13 @@ def _version_callback(value: bool | None) -> None:
 
     The console entry point answers a lone version flag before this
     module loads; this callback covers every other route, such as a
-    version flag combined with other arguments.
+    version flag combined with other arguments. ``-v`` is deliberately
+    not an alias here: on its own the entry point answers it, but next
+    to a command it reads as "verbose", and printing the version there
+    would skip the command and exit 0.
 
     Args:
-        value: Whether ``--version``, ``-V`` or ``-v`` was passed.
+        value: Whether ``--version`` or ``-V`` was passed.
 
     Raises:
         typer.Exit: After printing the version string.
@@ -392,7 +397,6 @@ def main(
         typer.Option(
             "--version",
             "-V",
-            "-v",
             callback=_version_callback,
             is_eager=True,
             help="Show version.",
@@ -414,7 +418,7 @@ def main(
     recorded in ``ctx.obj["cli_overrides"]`` so ``docvet config`` can
     name the flag as the value's source instead of mislabelling it as
     the built-in default. ``--version`` also answers to ``-V`` and
-    ``-v`` and prints the bare version string.
+    prints the bare version string.
 
     Args:
         ctx: Typer invocation context.

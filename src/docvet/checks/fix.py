@@ -8,6 +8,11 @@ same file.
 
 The engine is deterministic and idempotent: same input always produces
 same output, and running twice on the same file produces no changes.
+Only function and class docstrings are scaffolded; a finding against the
+module docstring, a symbol without a docstring, or a section that is
+already present is left alone. ``count_scaffoldable_sections`` applies
+that same selection without editing, so callers can tell beforehand
+whether a fix would change anything.
 
 Examples:
     Scaffold missing sections from enrichment findings:
@@ -27,11 +32,12 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Sequence
 
 from docvet.ast_utils import get_docstring_range, split_physical_lines
 from docvet.checks._finding import Finding
 
-__all__ = ["scaffold_missing_sections"]
+__all__ = ["count_scaffoldable_sections", "scaffold_missing_sections"]
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -262,6 +268,89 @@ def _detect_indent(lines: list[str], doc_start_0: int, doc_end_0: int) -> str:
 # ---------------------------------------------------------------------------
 
 
+_ScopeNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+
+
+def _plan_sections(
+    tree: ast.Module, findings: Sequence[Finding]
+) -> dict[int, tuple[_ScopeNode, tuple[int, int], list[str]]]:
+    """Decide which sections scaffolding will add, keyed by symbol line.
+
+    A finding yields a section only when its rule maps to one, its line
+    is the ``def`` or ``class`` line of a symbol that has a docstring,
+    and that docstring does not already carry the section. Module-level
+    findings therefore never yield one.
+
+    Args:
+        tree: Parsed AST module the findings were reported against.
+        findings: Findings for that module.
+
+    Returns:
+        For each symbol line with something to add: the symbol's node,
+        its docstring line range, and its missing section names in
+        canonical order.
+    """
+    by_line: dict[int, list[Finding]] = {}
+    for f in findings:
+        if f.rule in RULE_TO_SECTION:
+            by_line.setdefault(f.line, []).append(f)
+    if not by_line:
+        return {}
+
+    node_map: dict[int, _ScopeNode] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            node_map[node.lineno] = node
+
+    order_map = {s: i for i, s in enumerate(SECTION_ORDER)}
+    plan: dict[int, tuple[_ScopeNode, tuple[int, int], list[str]]] = {}
+    for sym_line, group in by_line.items():
+        node = node_map.get(sym_line)
+        doc_range = get_docstring_range(node) if node else None
+        if not node or not doc_range:
+            continue
+        docstring = ast.get_docstring(node, clean=False) or ""
+        existing = set(_SECTION_PATTERN.findall(docstring))
+
+        # Skip sections already present, for idempotency.
+        to_add: list[str] = []
+        for f in group:
+            s = RULE_TO_SECTION.get(f.rule)
+            if s and s not in existing and s not in to_add:
+                to_add.append(s)
+        if to_add:
+            to_add.sort(key=lambda s: order_map.get(s, 999))
+            plan[sym_line] = (node, doc_range, to_add)
+    return plan
+
+
+def count_scaffoldable_sections(tree: ast.Module, findings: Sequence[Finding]) -> int:
+    """Count the sections :func:`scaffold_missing_sections` would insert.
+
+    Uses the same selection as the scaffolder, so a caller can tell
+    whether running ``docvet fix`` would change anything before
+    suggesting it.
+
+    Args:
+        tree: Parsed AST module the findings were reported against.
+        findings: Findings for that module.
+
+    Returns:
+        The number of section headers scaffolding would add; ``0`` when
+        every finding is module-level, unmapped, or already satisfied.
+
+    Examples:
+        Check whether a fix would do anything:
+
+        ```python
+        if count_scaffoldable_sections(tree, findings):
+            modified = scaffold_missing_sections(source, tree, findings)
+        ```
+    """
+    plan = _plan_sections(tree, findings)
+    return sum(len(sections) for _node, _range, sections in plan.values())
+
+
 def scaffold_missing_sections(
     source: str,
     tree: ast.Module,
@@ -272,7 +361,8 @@ def scaffold_missing_sections(
     Takes enrichment findings (``missing-raises``, ``missing-returns``,
     etc.) and inserts the corresponding section headers with placeholder
     content into the source file.  Existing sections are preserved
-    byte-for-byte.
+    byte-for-byte.  Which sections are added is decided by the same
+    selection :func:`count_scaffoldable_sections` reports.
 
     Args:
         source: Raw source text of the file.
@@ -284,24 +374,9 @@ def scaffold_missing_sections(
         Modified source text with scaffolded sections inserted.
         Returns *source* unchanged when there are no actionable findings.
     """
-    if not findings:
+    plan = _plan_sections(tree, findings)
+    if not plan:
         return source
-
-    # Group findings by symbol def/class line.
-    by_line: dict[int, list[Finding]] = {}
-    for f in findings:
-        if f.rule in RULE_TO_SECTION:
-            by_line.setdefault(f.line, []).append(f)
-    if not by_line:
-        return source
-
-    _ScopeNode = ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
-
-    # Build node index for O(1) lookup.
-    node_map: dict[int, _ScopeNode] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            node_map[node.lineno] = node
 
     lines = split_physical_lines(source, keepends=True)
 
@@ -318,32 +393,9 @@ def scaffold_missing_sections(
             break
 
     # Process in reverse line order to preserve line numbers.
-    for sym_line in sorted(by_line.keys(), reverse=True):
-        node = node_map.get(sym_line)
-        if not node:
-            continue
-        doc_range = get_docstring_range(node)
-        if not doc_range:
-            continue
-
+    for sym_line in sorted(plan, reverse=True):
+        node, doc_range, to_add = plan[sym_line]
         doc_start_0, doc_end_0 = doc_range[0] - 1, doc_range[1] - 1
-        docstring = ast.get_docstring(node, clean=False) or ""
-        existing = set(_SECTION_PATTERN.findall(docstring))
-
-        # Collect sections to add, skipping existing for idempotency.
-        to_add: list[str] = []
-        seen: set[str] = set()
-        for f in by_line[sym_line]:
-            s = RULE_TO_SECTION.get(f.rule)
-            if s and s not in existing and s not in seen:
-                to_add.append(s)
-                seen.add(s)
-        if not to_add:
-            continue
-
-        # Sort by canonical section order.
-        order_map = {s: i for i, s in enumerate(SECTION_ORDER)}
-        to_add.sort(key=lambda s: order_map.get(s, 999))
         indent = _detect_indent(lines, doc_start_0, doc_end_0)
 
         if doc_start_0 == doc_end_0:

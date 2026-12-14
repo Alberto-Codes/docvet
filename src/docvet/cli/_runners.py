@@ -573,7 +573,9 @@ def _run_fix(
     or collects diffs.  In write mode, re-runs enrichment to collect
     scaffold-incomplete findings.  In dry-run mode, collects diffs
     without writing or re-checking. Uses ``_maybe_progressbar`` for
-    click-compatible progress display.
+    click-compatible progress display. *sections_scaffolded* counts the
+    section headers actually inserted, not the findings that asked for
+    one: module-level findings and sections already present add nothing.
 
     Args:
         cache: Shared source documents and input failures for this invocation.
@@ -590,7 +592,11 @@ def _run_fix(
         tuples (only populated in dry-run mode) and *scaffold_findings*
         is empty in dry-run mode.
     """
-    from docvet.checks.fix import RULE_TO_SECTION, scaffold_missing_sections
+    from docvet.checks.fix import (
+        RULE_TO_SECTION,
+        count_scaffoldable_sections,
+        scaffold_missing_sections,
+    )
 
     cache = cache if cache is not None else SourceCache()
     all_findings: list[Finding] = []
@@ -630,7 +636,7 @@ def _run_fix(
                 cache.record_error(InputError(str(file_path), "write", str(exc)))
                 continue
 
-            section_count = len(scaffoldable)
+            section_count = count_scaffoldable_sections(tree, scaffoldable)
             sections_scaffolded += section_count
             files_modified += 1
 

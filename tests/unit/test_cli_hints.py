@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from docvet.checks import Finding
 from docvet.checks.fix import RULE_TO_SECTION
 from docvet.cli import app
 from docvet.cli._hints import MAX_HINTS, build_next_steps, format_help
@@ -32,29 +31,27 @@ _CLEAN = '''"""Module docstring with enough detail to stand alone."""
 '''
 
 
-def _finding(rule: str, line: int = 1) -> Finding:
-    return Finding("a.py", line, "f", rule, "msg", "required")
-
-
 def _steps(
     *,
     command: str = "check",
     mode: DiscoveryMode | None = DiscoveryMode.ALL,
     files: list[str] | None = None,
-    findings: list[Finding] | None = None,
+    scaffoldable: int = 0,
     file_count: int = 1,
     unavailable: list[UnavailableCheck] | None = None,
-    config_path: str | None = None,
+    global_args: str = "",
+    command_args: str = "",
     incomplete: bool = False,
 ) -> list[str]:
     return build_next_steps(
         command=command,
         mode=mode,
         files=files,
-        findings=findings or [],
+        scaffoldable=scaffoldable,
         file_count=file_count,
         unavailable=unavailable or [],
-        config_path=config_path,
+        global_args=global_args,
+        command_args=command_args,
         incomplete=incomplete,
     )
 
@@ -66,40 +63,31 @@ _WIDEN = (
 )
 
 
-_GRIFFE_DOWN = UnavailableCheck(
-    check="griffe",
-    reason="griffe not installed",
-    remedy="pip install 'docvet[griffe]', or drop griffe from fail-on",
-    blocking=True,
-    configured_gate=True,
-)
+def _unavailable(
+    check: str = "griffe", *, blocking: bool = True, configured_gate: bool = True
+) -> UnavailableCheck:
+    return UnavailableCheck(
+        check=check,
+        reason="why",
+        remedy="do this",
+        blocking=blocking,
+        configured_gate=configured_gate,
+    )
 
 
 class TestBuildNextSteps:
     def test_clean_run_produces_no_hints(self):
         assert _steps() == []
 
-    def test_findings_fix_cannot_scaffold_produce_no_hints(self):
-        findings = [_finding("missing-docstring"), _finding("stale-signature")]
+    def test_one_scaffoldable_section_suggests_fix_dry_run(self):
+        assert _steps(scaffoldable=1) == [_FIX_ALL]
 
-        assert _steps(findings=findings) == []
-
-    @pytest.mark.parametrize("rule", sorted(RULE_TO_SECTION))
-    def test_each_scaffoldable_rule_suggests_fix_dry_run(self, rule):
-        assert _steps(findings=[_finding(rule)]) == [_FIX_ALL]
-
-    def test_scaffoldable_count_excludes_other_findings(self):
-        findings = [
-            _finding("missing-raises"),
-            _finding("missing-docstring"),
-            _finding("missing-yields", 2),
-        ]
-
+    def test_several_scaffoldable_sections_are_counted_in_the_plural(self):
         expected = (
             "Run `docvet fix --dry-run --all` to preview scaffolds"
             " for 2 missing sections"
         )
-        assert _steps(findings=findings) == [expected]
+        assert _steps(scaffoldable=2) == [expected]
 
     @pytest.mark.parametrize(
         ("mode", "files", "expected_scope"),
@@ -110,14 +98,26 @@ class TestBuildNextSteps:
             (DiscoveryMode.FILES, ["a.py", "my dir/b.py"], " a.py 'my dir/b.py'"),
             (DiscoveryMode.FILES, ["1.py", "2.py", "3.py"], " 1.py 2.py 3.py"),
             (DiscoveryMode.FILES, ["1.py", "2.py", "3.py", "4.py"], " <files>"),
+            (DiscoveryMode.FILES, ["a.py", "-x.py"], " -- a.py -x.py"),
+            (DiscoveryMode.FILES, [], ""),
             (None, None, ""),
         ],
-        ids=["all", "staged", "diff", "files-quoted", "three", "four", "unknown"],
+        ids=[
+            "all",
+            "staged",
+            "diff",
+            "files-quoted",
+            "three",
+            "four",
+            "leading-dash",
+            "no-readable-files",
+            "unknown",
+        ],
     )
     def test_fix_hint_carries_the_file_selection_forward(
         self, mode, files, expected_scope
     ):
-        hints = _steps(mode=mode, files=files, findings=[_finding("missing-raises")])
+        hints = _steps(mode=mode, files=files, scaffoldable=1)
 
         expected = (
             f"Run `docvet fix --dry-run{expected_scope}` to preview scaffolds"
@@ -126,9 +126,7 @@ class TestBuildNextSteps:
         assert hints == [expected]
 
     def test_fix_command_does_not_suggest_itself(self):
-        hints = _steps(command="fix", findings=[_finding("missing-raises")])
-
-        assert hints == []
+        assert _steps(command="fix", scaffoldable=1) == []
 
     @pytest.mark.parametrize(
         ("mode", "described"),
@@ -143,6 +141,10 @@ class TestBuildNextSteps:
         expected = f"Run `docvet enrichment --all` to vet every file instead of only {described}"
         assert hints == [expected]
 
+    @pytest.mark.parametrize("mode", [DiscoveryMode.DIFF, DiscoveryMode.STAGED])
+    def test_fix_is_never_told_to_widen_to_all(self, mode):
+        assert _steps(command="fix", mode=mode, file_count=0) == []
+
     @pytest.mark.parametrize("mode", [DiscoveryMode.ALL, DiscoveryMode.FILES, None])
     def test_empty_wide_selection_produces_no_hints(self, mode):
         assert _steps(mode=mode, file_count=0) == []
@@ -155,36 +157,68 @@ class TestBuildNextSteps:
     def test_non_empty_narrow_selection_does_not_suggest_all(self):
         assert _steps(mode=DiscoveryMode.DIFF, file_count=2) == []
 
-    def test_config_path_is_carried_forward_and_quoted(self):
+    def test_global_args_precede_the_subcommand_in_every_suggestion(self):
         hints = _steps(
-            mode=DiscoveryMode.DIFF,
-            file_count=0,
-            config_path="my cfg/pyproject.toml",
+            mode=DiscoveryMode.STAGED,
+            scaffoldable=1,
+            global_args=" --config 'my cfg/pyproject.toml' --format json",
         )
 
         expected = (
-            "Run `docvet --config 'my cfg/pyproject.toml' check --all` to vet"
-            " every file instead of only files changed since the last commit"
+            "Run `docvet --config 'my cfg/pyproject.toml' --format json fix"
+            " --dry-run --staged` to preview scaffolds for 1 missing section"
         )
         assert hints == [expected]
 
-    def test_unavailable_check_reports_reason_and_remedy(self):
-        expected = (
-            "The griffe check did not run (griffe not installed):"
-            " pip install 'docvet[griffe]', or drop griffe from fail-on"
+    def test_command_args_are_repeated_when_the_same_command_is_suggested(self):
+        hints = _steps(
+            command="freshness",
+            mode=DiscoveryMode.DIFF,
+            file_count=0,
+            command_args=" --mode drift",
         )
-        assert _steps(unavailable=[_GRIFFE_DOWN]) == [expected]
+
+        expected = (
+            "Run `docvet freshness --mode drift --all` to vet every file"
+            " instead of only files changed since the last commit"
+        )
+        assert hints == [expected]
+
+    def test_command_args_are_not_added_to_the_fix_suggestion(self):
+        hints = _steps(
+            command="freshness", scaffoldable=1, command_args=" --mode drift"
+        )
+
+        assert hints == [_FIX_ALL]
+
+    @pytest.mark.parametrize(
+        ("blocking", "configured_gate"),
+        [(True, True), (False, True), (True, False)],
+        ids=["blocking-gate", "opted-out-gate", "blocking-only"],
+    )
+    def test_gated_unavailable_check_reports_reason_and_remedy(
+        self, blocking, configured_gate
+    ):
+        check = _unavailable(blocking=blocking, configured_gate=configured_gate)
+
+        assert _steps(unavailable=[check]) == [
+            "The griffe check did not run (why): do this"
+        ]
+
+    def test_ungated_unavailable_check_produces_no_hints(self):
+        check = _unavailable(blocking=False, configured_gate=False)
+
+        assert _steps(unavailable=[check]) == []
 
     def test_hints_are_ordered_and_capped(self):
         unavailable = [
-            UnavailableCheck(name, "why", "do this", blocking=False)
-            for name in ("presence", "griffe", "freshness")
+            _unavailable(name) for name in ("presence", "griffe", "freshness")
         ]
 
-        hints = _steps(findings=[_finding("missing-raises")], unavailable=unavailable)
+        hints = _steps(scaffoldable=1, unavailable=unavailable)
 
         assert len(hints) == MAX_HINTS == 3
-        assert hints[0].startswith("Run `docvet fix --dry-run --all`")
+        assert hints[0] == _FIX_ALL
         assert hints[1] == "The freshness check did not run (why): do this"
         assert hints[2] == "The griffe check did not run (why): do this"
 
@@ -227,35 +261,59 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def _fix_hint(scope: str, *selection: str) -> str:
-    """Build the expected fix hint from what the run actually found."""
-    result = runner.invoke(app, ["--format", "json", "enrichment", *selection])
-    findings = json.loads(result.stdout)["findings"]
-    count = sum(1 for finding in findings if finding["rule"] in RULE_TO_SECTION)
-    assert count > 1, "fixture must yield several scaffoldable findings"
-    assert any(finding["rule"] == "missing-yields" for finding in findings)
-    return (
-        f"Run `docvet fix --dry-run {scope}` to preview scaffolds"
-        f" for {count} missing sections"
-    )
-
-
 @pytest.mark.usefixtures("project")
 class TestHintsInCommandOutput:
     def test_terminal_findings_end_with_help_block(self):
-        expected = _fix_hint("--all", "--all")
-
         result = runner.invoke(app, ["enrichment", "--all"])
 
         assert "missing-yields" in result.stdout
-        assert result.stdout.endswith(f"recommended)\n\nhelp[1]:\n  {expected}\n")
+        assert result.stdout.endswith(f"recommended)\n\nhelp[1]:\n  {_FIX_ALL}\n")
+
+    def test_hint_counts_only_sections_fix_would_insert(self):
+        result = runner.invoke(app, ["--format", "json", "enrichment", "--all"])
+        payload = json.loads(result.stdout)
+        mapped = [f for f in payload["findings"] if f["rule"] in RULE_TO_SECTION]
+        preview = runner.invoke(app, ["fix", "--dry-run", "--all"])
+
+        # Module-level findings map to a section but are never scaffolded.
+        assert len(mapped) > 1
+        assert len(payload["help"]) == 1
+        assert payload["help"][0].endswith("scaffolds for 1 missing section")
+        assert "(1 sections scaffolded)" in preview.stderr
+
+    def test_no_fix_hint_once_fix_has_nothing_left_to_scaffold(self):
+        applied = runner.invoke(app, ["fix", "--all"])
+        assert applied.exit_code == 0
+
+        result = runner.invoke(app, ["--format", "json", "enrichment", "--all"])
+        payload = json.loads(result.stdout)
+        preview = runner.invoke(app, ["fix", "--dry-run", "--all"])
+
+        assert any(f["rule"] in RULE_TO_SECTION for f in payload["findings"])
+        assert payload["help"] == []
+        assert "No fixes needed" in preview.stderr
 
     def test_explicit_file_is_carried_into_the_hint(self):
-        expected = _fix_hint("pkg/mod.py", "pkg/mod.py")
-
         result = runner.invoke(app, ["enrichment", "pkg/mod.py"])
 
-        assert result.stdout.endswith(f"help[1]:\n  {expected}\n")
+        assert result.stdout.endswith(
+            "help[1]:\n  Run `docvet fix --dry-run pkg/mod.py` to preview"
+            " scaffolds for 1 missing section\n"
+        )
+
+    def test_unreadable_explicit_file_is_not_carried_into_the_hint(self):
+        result = runner.invoke(
+            app, ["--format", "json", "enrichment", "pkg/mod.py", "nope.py"]
+        )
+
+        payload = json.loads(result.stdout)
+        assert payload["run"]["status"] == "incomplete"
+        assert payload["help"] == [
+            (
+                "Run `docvet --format json fix --dry-run pkg/mod.py` to preview"
+                " scaffolds for 1 missing section"
+            )
+        ]
 
     def test_quiet_drops_help_block_from_terminal_output(self):
         result = runner.invoke(app, ["enrichment", "--all", "-q"])
@@ -263,19 +321,20 @@ class TestHintsInCommandOutput:
         assert "missing-yields" in result.stdout
         assert "help[" not in result.stdout
 
-    def test_json_carries_help_array(self):
-        expected = _fix_hint("--all", "--all")
-
+    def test_json_hint_repeats_the_format_option(self):
         result = runner.invoke(app, ["--format", "json", "enrichment", "--all"])
 
-        assert json.loads(result.stdout)["help"] == [expected]
+        assert json.loads(result.stdout)["help"] == [
+            (
+                "Run `docvet --format json fix --dry-run --all` to preview"
+                " scaffolds for 1 missing section"
+            )
+        ]
 
     def test_json_keeps_help_array_under_quiet(self):
-        expected = _fix_hint("--all", "--all")
-
         result = runner.invoke(app, ["--format", "json", "enrichment", "--all", "-q"])
 
-        assert json.loads(result.stdout)["help"] == [expected]
+        assert len(json.loads(result.stdout)["help"]) == 1
 
     def test_markdown_output_has_no_help_block(self):
         result = runner.invoke(app, ["--format", "markdown", "enrichment", "--all"])
@@ -302,12 +361,44 @@ class TestHintsInCommandOutput:
         assert result.exit_code == 0
         assert result.stdout == f"help[1]:\n  {_WIDEN}\n"
 
-    def test_empty_selection_json_carries_the_same_hint(self):
+    def test_empty_selection_json_carries_the_same_hint_with_format(self):
         result = runner.invoke(app, ["--format", "json", "enrichment"])
 
         payload = json.loads(result.stdout)
         assert payload["findings"] == []
-        assert payload["help"] == [_WIDEN]
+        assert payload["help"] == [
+            (
+                "Run `docvet --format json enrichment --all` to vet every file"
+                " instead of only files changed since the last commit"
+            )
+        ]
+
+    def test_empty_selection_hint_keeps_the_freshness_mode(self):
+        result = runner.invoke(app, ["freshness", "--mode", "drift"])
+
+        assert result.stdout == (
+            "help[1]:\n  Run `docvet freshness --mode drift --all` to vet every"
+            " file instead of only files changed since the last commit\n"
+        )
+
+    def test_empty_selection_hint_omits_the_default_freshness_mode(self):
+        result = runner.invoke(app, ["freshness"])
+
+        assert "Run `docvet freshness --all`" in result.stdout
+
+    @pytest.mark.parametrize(
+        "args", [["fix", "--dry-run"], ["fix"]], ids=["dry-run", "write"]
+    )
+    def test_fix_with_nothing_changed_prints_no_hint(self, args):
+        result = runner.invoke(app, args)
+
+        assert result.exit_code == 0
+        assert result.stdout == ""
+
+    def test_fix_with_nothing_changed_has_empty_json_help(self):
+        result = runner.invoke(app, ["--format", "json", "fix", "--dry-run"])
+
+        assert json.loads(result.stdout)["help"] == []
 
     def test_clean_run_prints_nothing_on_stdout(self):
         result = runner.invoke(app, ["coverage", "--all"])
@@ -326,3 +417,28 @@ class TestHintsInCommandOutput:
         result = runner.invoke(app, ["fix", "--dry-run", "--all"])
 
         assert "docvet fix --dry-run" not in result.stdout
+
+
+_SPHINX = '[project]\nname = "p"\n\n[tool.docvet]\nsrc-root = "."\ndocstring-style = "sphinx"\n'
+
+
+class TestUnavailableCheckHints:
+    def test_ungated_skipped_check_prints_no_hint(self, project: Path):
+        (project / "pyproject.toml").write_text(_SPHINX)
+
+        result = runner.invoke(app, ["--format", "json", "griffe", "--all"])
+
+        payload = json.loads(result.stdout)
+        assert [u["check"] for u in payload["run"]["unavailable_checks"]] == ["griffe"]
+        assert payload["help"] == []
+
+    def test_gated_unavailable_check_prints_its_remedy(self, project: Path):
+        (project / "pyproject.toml").write_text(_SPHINX + 'fail-on = ["griffe"]\n')
+
+        result = runner.invoke(app, ["--format", "json", "griffe", "--all"])
+
+        payload = json.loads(result.stdout)
+        assert result.exit_code == 1
+        assert len(payload["help"]) == 1
+        assert payload["help"][0].startswith("The griffe check did not run (")
+        assert payload["help"][0].endswith("or drop griffe from fail-on")

@@ -154,7 +154,19 @@ def test_griffe_help_when_invoked_shows_correct_description():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("flag", ["--version", "-V", "-v"])
+def test_app_rejects_dash_v_before_a_command_instead_of_printing_version():
+    result = runner.invoke(app, ["-v", "check", "--all"])
+
+    import importlib.metadata
+
+    # The error text is not matched: CI forces colour, which splits it
+    # with ANSI codes. A usage error with no version is the contract.
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert importlib.metadata.version("docvet") not in result.output
+
+
+@pytest.mark.parametrize("flag", ["--version", "-V"])
 def test_app_when_invoked_with_version_flag_prints_bare_version(flag):
     import importlib.metadata
 

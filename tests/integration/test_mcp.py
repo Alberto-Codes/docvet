@@ -358,6 +358,26 @@ class TestDocvetCheck:
             assert finding["rule"] == "missing-docstring"
 
 
+class TestServerIdentity:
+    """The server identifies itself to clients on initialize."""
+
+    def test_reports_docvet_name_and_version(self):
+        from docvet._version import __version__
+
+        async def _run():
+            async with (
+                stdio_client(_server_params()) as (read, write),
+                ClientSession(read, write) as session,
+            ):
+                return await asyncio.wait_for(
+                    session.initialize(), timeout=_SERVER_TIMEOUT
+                )
+
+        info = asyncio.run(_run()).server_info
+        assert info.name == "docvet"
+        assert info.version == __version__
+
+
 class TestDocvetRules:
     """End-to-end tests for the docvet_rules MCP tool."""
 

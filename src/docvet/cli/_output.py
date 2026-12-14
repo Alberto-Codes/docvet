@@ -10,7 +10,7 @@ writes quality summaries, and exits with the code from
 [`determine_run_outcome`][docvet.reporting.determine_run_outcome], which
 also supplies the ``run`` status block carried by JSON output. Terminal
 and JSON output end with next-step hints built by
-[`build_next_steps`][docvet.cli._hints.build_next_steps] when the run
+[`next_steps_for_run`][docvet.cli._hints.next_steps_for_run] when the run
 leaves an obvious follow-up; ``--quiet`` drops them from terminal output.
 
 See Also:
@@ -48,7 +48,7 @@ from docvet.config import DocvetConfig
 from docvet.reporting import CheckQuality, RunOutcome, UnavailableCheck
 from docvet.source import InputError, SourceCache, decode_source
 
-from ._hints import build_next_steps, format_help
+from ._hints import format_help, next_steps_for_run
 
 
 def _emit_findings(
@@ -253,20 +253,6 @@ def _apply_suppressions(
     return active_by_check, all_suppressed
 
 
-def _config_path_arg(ctx: typer.Context) -> str | None:
-    """Return the ``--config`` path the caller passed, as a string.
-
-    Args:
-        ctx: Typer context carrying global options in ``ctx.obj``.
-
-    Returns:
-        The path as given on the command line, or *None* when the
-        config was auto-detected.
-    """
-    config_path = ctx.obj.get("config_path")
-    return str(config_path) if config_path is not None else None
-
-
 def _output_and_exit(
     ctx: typer.Context,
     findings_by_check: dict[str, list[Finding]],
@@ -294,7 +280,8 @@ def _output_and_exit(
     to stderr, resolves the output format via a three-tier precedence
     chain (explicit ``--format``, then ``--output`` implies markdown,
     then terminal default), builds next-step hints from what the run
-    observed, delegates to :func:`_emit_findings` for format dispatch,
+    observed via :func:`~docvet.cli._hints.next_steps_for_run`,
+    delegates to :func:`_emit_findings` for format dispatch,
     and raises ``typer.Exit`` with the appropriate exit code.
 
     Args:
@@ -410,15 +397,13 @@ def _output_and_exit(
 
     # 9. Resolve format, emit findings
     resolved_fmt = _resolve_format(fmt_opt, output_path)
-    next_steps = build_next_steps(
-        command=ctx.info_name or "check",
-        mode=ctx.obj.get("discovery_mode"),
-        files=ctx.obj.get("explicit_files"),
+    next_steps = next_steps_for_run(
+        ctx,
         findings=all_findings,
+        cache=cache,
         file_count=file_count,
         unavailable=unavailable,
-        config_path=_config_path_arg(ctx),
-        incomplete=bool(errors),
+        failed_paths=failed_paths,
     )
     _emit_findings(
         resolved_fmt,
