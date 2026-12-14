@@ -17,7 +17,7 @@ docvet [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS]
 | `--output` | `PATH` | stdout | Write report to file |
 | `--fail-on-unavailable` / `--no-fail-on-unavailable` | flag | on | Exit 1 when a check listed in `fail-on` could not run. Either form overrides config for that run; config stays authoritative when neither is passed. See [Checks that cannot run](ci-integration.md#checks-that-cannot-run) |
 | `--config` | `PATH` | auto-detected | Path to `pyproject.toml` |
-| `--version` | flag | | Show version and exit |
+| `--version` / `-V` / `-v` | flag | | Print the bare version (e.g. `3.1.0`) and exit. A lone version flag is answered before the rest of the CLI loads |
 
 Global options go before the subcommand: `docvet --summary check --all` works, while `docvet check --all --summary` is rejected with `No such option`. The exception is `--verbose` and `--quiet`, which the check subcommands and `fix` also accept after the subcommand name (see [Quality Summary](#quality-summary-summary) below).
 
