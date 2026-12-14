@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.1](https://github.com/Alberto-Codes/docvet/compare/v3.3.0...v3.3.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **config:** raise the typer floor to 0.15.4 and stop shipping the docs extra ([#566](https://github.com/Alberto-Codes/docvet/issues/566)) ([11f6657](https://github.com/Alberto-Codes/docvet/commit/11f6657c3e076a458a1e621b66f598194e341ff3))
+
 ## [3.3.0](https://github.com/Alberto-Codes/docvet/compare/v3.2.0...v3.3.0) (2026-12-14)
 
 
