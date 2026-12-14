@@ -44,7 +44,10 @@ keywords = [
     "static-analysis",
 ]
 dependencies = [
-    "typer>=0.9",
+    # 0.15.4 is the lowest typer that works in a default install: earlier
+    # releases cannot parse `list[str] | None` options (below 0.12.4) or
+    # break on the click 8.2+ they allow (0.12.4 to 0.15.3).
+    "typer>=0.15.4",
 ]
 
 [project.optional-dependencies]
@@ -58,15 +61,6 @@ lsp = [
 ]
 mcp = [
     "mcp>=2.0,<3",
-]
-docs = [
-    "mkdocs>=1.6,<2",
-    "mkdocs-material>=9.6",
-    "mkdocs-macros-plugin>=1.0",
-    "mkdocs-gen-files>=0.6",
-    "mkdocs-literate-nav>=0.6",
-    "mkdocs-section-index>=0.3",
-    "mkdocstrings[python]>=1.0",
 ]
 
 [project.scripts]
@@ -247,4 +241,15 @@ dev = [
     # serves both gates.
     "yamllint>=1.38",
     "identify>=2.6.20",
+]
+# Builds the documentation site. A group, not an extra: it is tooling for
+# this repository, not something an installed docvet can use.
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.6",
+    "mkdocs-macros-plugin>=1.0",
+    "mkdocs-gen-files>=0.6",
+    "mkdocs-literate-nav>=0.6",
+    "mkdocs-section-index>=0.3",
+    "mkdocstrings[python]>=1.0",
 ]
