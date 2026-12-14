@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.0](https://github.com/Alberto-Codes/docvet/compare/v3.1.0...v3.2.0) (2026-12-14)
+
+
+### Features
+
+* **cli:** answer version flags before the CLI loads ([#543](https://github.com/Alberto-Codes/docvet/issues/543)) ([fa38c3a](https://github.com/Alberto-Codes/docvet/commit/fa38c3a935038faad545bafa7967764228040ca6))
+
+
+### Bug Fixes
+
+* **config:** declare the license as a PEP 639 SPDX expression ([#542](https://github.com/Alberto-Codes/docvet/issues/542)) ([490bc17](https://github.com/Alberto-Codes/docvet/commit/490bc17f95efb060bd9d39909d8c9ab50f2542cd))
+
 ## [3.1.0](https://github.com/Alberto-Codes/docvet/compare/v3.0.1...v3.1.0) (2026-12-14)
 
 
