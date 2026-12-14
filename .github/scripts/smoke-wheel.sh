@@ -13,8 +13,12 @@ EXPECTED_VERSION=${2:-}
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-mkdir "$WORK/project"
-cat > "$WORK/project/sample.py" <<'PY'
+# A package, not a loose file: the griffe check only loads directories
+# that contain __init__.py. The docstring documents a parameter that does
+# not exist so that griffe has something to report.
+mkdir -p "$WORK/project/pkg"
+printf '"""Sample package for the wheel smoke test."""\n' > "$WORK/project/pkg/__init__.py"
+cat > "$WORK/project/pkg/sample.py" <<'PY'
 """Sample module for the wheel smoke test."""
 
 
@@ -23,6 +27,7 @@ def check(value):
 
     Args:
         value: Anything.
+        missing: Not a parameter of this function.
 
     Returns:
         The same value.
@@ -42,7 +47,7 @@ fi
 "$WORK/bare/bin/docvet" check --help > /dev/null
 # A real run, not just --help: this is what catches a runtime dependency
 # range that resolves but does not work.
-(cd "$WORK/project" && "$WORK/bare/bin/docvet" enrichment sample.py)
+(cd "$WORK/project" && "$WORK/bare/bin/docvet" enrichment pkg/sample.py)
 echo "::endgroup::"
 
 echo "::group::Install with every extra"
@@ -69,7 +74,14 @@ assert dist.version == __version__ == server.version, (dist.version, __version__
 assert mcp_server.name == "docvet", mcp_server.name
 print(f"metadata, entry point and extras OK for {dist.version}")
 PY
-(cd "$WORK/project" && "$WORK/extras/bin/docvet" griffe sample.py)
+# Require the finding: a griffe check that silently loaded nothing would
+# also exit 0.
+GRIFFE_OUT=$(cd "$WORK/project" && "$WORK/extras/bin/docvet" griffe pkg/sample.py)
+echo "$GRIFFE_OUT"
+if [[ "$GRIFFE_OUT" != *"griffe-unknown-param"* ]]; then
+  echo "::error::The griffe check did not report the unknown parameter in the sample"
+  exit 1
+fi
 echo "::endgroup::"
 
 echo "Wheel smoke test passed"
