@@ -265,6 +265,8 @@ def _discover_and_handle(
     :func:`discover_files`, and handles the empty-list case with a
     user-friendly message and a complete empty JSON result. Invalid explicit
     targets are retained as structured errors for the output pipeline.
+    The mode and the explicit paths are stored on ``ctx.obj`` so the
+    output pipeline can suggest follow-up commands with the same scope.
     Prints file count to stderr when verbose
     is enabled and quiet is not.
 
@@ -288,6 +290,9 @@ def _discover_and_handle(
     ctx.obj["source_cache"] = cache
     discovered = discover_files(config, mode, files=explicit, errors=errors)
     ctx.obj["selected_paths"] = set(discovered)
+    # Kept so next-step hints can suggest commands with the same selection.
+    ctx.obj["discovery_mode"] = mode
+    ctx.obj["explicit_files"] = files
     for error in errors:
         cache.record_error(error)
 

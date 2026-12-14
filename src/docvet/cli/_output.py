@@ -8,10 +8,14 @@ Handles the unified output pipeline for all CLI commands: applies inline
 suppression filters, resolves output format, dispatches to formatters,
 writes quality summaries, and exits with the code from
 [`determine_run_outcome`][docvet.reporting.determine_run_outcome], which
-also supplies the ``run`` status block carried by JSON output.
+also supplies the ``run`` status block carried by JSON output. Terminal
+and JSON output end with next-step hints built by
+[`build_next_steps`][docvet.cli._hints.build_next_steps] when the run
+leaves an obvious follow-up; ``--quiet`` drops them from terminal output.
 
 See Also:
     [`docvet.cli`][]: CLI application and subcommands.
+    [`docvet.cli._hints`][]: Next-step hints appended to the output.
     [`docvet.reporting`][]: Report formatters consumed by the pipeline.
     [`docvet.cli._suppression`][]: Suppression parsing and filtering.
 
@@ -44,6 +48,8 @@ from docvet.config import DocvetConfig
 from docvet.reporting import CheckQuality, RunOutcome, UnavailableCheck
 from docvet.source import InputError, SourceCache, decode_source
 
+from ._hints import build_next_steps, format_help
+
 
 def _emit_findings(
     resolved_fmt: str,
@@ -63,15 +69,19 @@ def _emit_findings(
     files_analyzed: int | None = None,
     files_failed: int = 0,
     diffs: Sequence[tuple[str, str, str]] | None = None,
+    next_steps: Sequence[str] | None = None,
 ) -> None:
     """Write findings to stdout or a file in the resolved format.
 
     Dispatches to the appropriate formatter based on ``resolved_fmt``.
     JSON format always emits output (even with zero findings). For
-    non-JSON formats, output is skipped when there are no findings
-    (no file is written and nothing is printed to stdout).
+    non-JSON formats, findings output is skipped when there are no
+    findings (no file is written). Next-step hints go into the JSON
+    ``help`` array, or follow terminal findings on stdout as a
+    ``help[n]:`` block; markdown and ``--output`` reports carry none.
 
     Args:
+        next_steps: Hints for what to run next; *None* omits them.
         input_errors: Structured input failures that make this run incomplete.
         files_attempted: Unique requested inputs, including invalid targets.
         files_analyzed: Unique inputs successfully consumed by analysis.
@@ -104,18 +114,26 @@ def _emit_findings(
             files_analyzed=files_analyzed,
             files_failed=files_failed,
             diffs=diffs,
+            next_steps=next_steps,
         )
         if output_path:
             Path(output_path).write_text(json_output)
         else:
             sys.stdout.write(json_output)
-    elif output_path and all_findings:
-        _cli_pkg.write_report(all_findings, Path(output_path), fmt=resolved_fmt)
-    elif all_findings:
-        if resolved_fmt == "markdown":
+    elif output_path:
+        if all_findings:
+            _cli_pkg.write_report(all_findings, Path(output_path), fmt=resolved_fmt)
+    elif resolved_fmt == "markdown":
+        if all_findings:
             sys.stdout.write(_cli_pkg.format_markdown(all_findings))
-        else:
-            sys.stdout.write(_cli_pkg.format_terminal(all_findings, no_color=no_color))
+    else:
+        text = ""
+        if all_findings:
+            text = _cli_pkg.format_terminal(all_findings, no_color=no_color)
+        help_block = format_help(next_steps or ())
+        if text and help_block:
+            text += "\n"
+        sys.stdout.write(text + help_block)
 
 
 def _format_coverage_line(stats: PresenceStats, threshold: float) -> str:
@@ -235,6 +253,20 @@ def _apply_suppressions(
     return active_by_check, all_suppressed
 
 
+def _config_path_arg(ctx: typer.Context) -> str | None:
+    """Return the ``--config`` path the caller passed, as a string.
+
+    Args:
+        ctx: Typer context carrying global options in ``ctx.obj``.
+
+    Returns:
+        The path as given on the command line, or *None* when the
+        config was auto-detected.
+    """
+    config_path = ctx.obj.get("config_path")
+    return str(config_path) if config_path is not None else None
+
+
 def _output_and_exit(
     ctx: typer.Context,
     findings_by_check: dict[str, list[Finding]],
@@ -261,9 +293,9 @@ def _output_and_exit(
     TTY state, optionally prints a verbose header and suppressed listing
     to stderr, resolves the output format via a three-tier precedence
     chain (explicit ``--format``, then ``--output`` implies markdown,
-    then terminal default), delegates to :func:`_emit_findings` for
-    format dispatch, and raises ``typer.Exit`` with the appropriate
-    exit code.
+    then terminal default), builds next-step hints from what the run
+    observed, delegates to :func:`_emit_findings` for format dispatch,
+    and raises ``typer.Exit`` with the appropriate exit code.
 
     Args:
         ctx: Typer context carrying global options in ``ctx.obj``.
@@ -378,6 +410,16 @@ def _output_and_exit(
 
     # 9. Resolve format, emit findings
     resolved_fmt = _resolve_format(fmt_opt, output_path)
+    next_steps = build_next_steps(
+        command=ctx.info_name or "check",
+        mode=ctx.obj.get("discovery_mode"),
+        files=ctx.obj.get("explicit_files"),
+        findings=all_findings,
+        file_count=file_count,
+        unavailable=unavailable,
+        config_path=_config_path_arg(ctx),
+        incomplete=bool(errors),
+    )
     _emit_findings(
         resolved_fmt,
         all_findings,
@@ -397,6 +439,8 @@ def _output_and_exit(
         else file_count,
         files_failed=len(failed_paths),
         diffs=ctx.obj.get("fix_diffs"),
+        # --quiet drops hints from terminal output; JSON keeps them as data.
+        next_steps=next_steps if resolved_fmt == "json" or not quiet else None,
     )
 
     # 10. Quality summary to stderr (after findings, before exit)
