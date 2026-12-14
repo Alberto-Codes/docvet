@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.3.0](https://github.com/Alberto-Codes/docvet/compare/v3.2.0...v3.3.0) (2026-12-14)
+
+
+### Features
+
+* **cli:** suggest next steps after check output ([#545](https://github.com/Alberto-Codes/docvet/issues/545)) ([18ca93f](https://github.com/Alberto-Codes/docvet/commit/18ca93f8bd398a52ff74d9db32a81bf2c7e2760b))
+
+
+### Bug Fixes
+
+* **cli:** stop -v skipping the command and make hints truthful ([#547](https://github.com/Alberto-Codes/docvet/issues/547)) ([d772f77](https://github.com/Alberto-Codes/docvet/commit/d772f772532fdbf48ac3cc00413852fcd21fbae3))
+
 ## [3.2.0](https://github.com/Alberto-Codes/docvet/compare/v3.1.0...v3.2.0) (2026-12-14)
 
 
