@@ -111,6 +111,34 @@ def test_app_when_invoked_with_help_shows_all_subcommands():
     assert "mcp" in output
 
 
+@pytest.mark.parametrize(
+    ("command", "example"),
+    [
+        ("check", "docvet check --all"),
+        ("presence", "docvet presence --all"),
+        ("enrichment", "docvet enrichment src/example.py"),
+        ("freshness", "docvet freshness --mode drift"),
+        ("coverage", "docvet coverage --all"),
+        ("griffe", "docvet griffe --all"),
+        ("lsp", "Example: docvet lsp"),
+        ("mcp", "Example: docvet mcp"),
+        ("fix", "docvet fix --dry-run"),
+        ("config", "docvet --format json config"),
+    ],
+)
+def test_subcommand_help_shows_usage_not_internal_docstrings(
+    command: str, example: str
+) -> None:
+    result = runner.invoke(app, [command, "--help"], terminal_width=120)
+    assert result.exit_code == 0
+    output = _strip_ansi(result.output)
+    assert "Args:" not in output
+    assert "Raises:" not in output
+    assert "_output_and_exit" not in output
+    assert "ModuleNotFoundError" not in output
+    assert example in output
+
+
 def test_check_help_when_invoked_shows_discovery_flags():
     result = runner.invoke(app, ["check", "--help"])
     output = _strip_ansi(result.output)
