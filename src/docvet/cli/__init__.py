@@ -471,7 +471,7 @@ def main(
 # ---------------------------------------------------------------------------
 
 
-@app.command()
+@app.command(help="Run all enabled checks.\n\nExample: docvet check --all")
 def check(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -491,7 +491,7 @@ def check(
     all_files: AllOption = False,
     files: FilesOption = None,
 ) -> None:
-    """Run all enabled checks.
+    """Run all enabled checks on the selected Python files.
 
     A missing git executable or a working tree outside any repository marks
     freshness unavailable under the same availability gate policy as other
@@ -654,7 +654,7 @@ def check(
     )
 
 
-@app.command()
+@app.command(help="Check for missing docstrings.\n\nExample: docvet presence --all")
 def presence(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -674,7 +674,7 @@ def presence(
     all_files: AllOption = False,
     files: FilesOption = None,
 ) -> None:
-    """Check for missing docstrings.
+    """Report undocumented symbols and calculate docstring coverage.
 
     Input failures are retained in the invocation source cache and reported
     as incomplete analysis with a nonzero exit status.
@@ -726,7 +726,10 @@ def presence(
     )
 
 
-@app.command()
+@app.command(
+    help="Check for missing docstring sections.\n\n"
+    "Example: docvet enrichment src/example.py"
+)
 def enrichment(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -746,7 +749,7 @@ def enrichment(
     all_files: AllOption = False,
     files: FilesOption = None,
 ) -> None:
-    """Check for missing docstring sections.
+    """Apply enrichment rules to find missing docstring sections.
 
     Input failures are retained in the invocation source cache and reported
     as incomplete analysis with a nonzero exit status.
@@ -797,7 +800,10 @@ def enrichment(
     )
 
 
-@app.command()
+@app.command(
+    help="Detect stale docstrings in a Git repository.\n\n"
+    "Example: docvet freshness --mode drift"
+)
 def freshness(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -820,7 +826,7 @@ def freshness(
         FreshnessMode, typer.Option("--mode", help="Freshness check strategy.")
     ] = FreshnessMode.DIFF,
 ) -> None:
-    """Detect stale docstrings.
+    """Report stale docstrings using Git diff or blame data.
 
     Both diff and drift require a git executable on PATH and a repository
     containing the project root; a missing prerequisite is reported as
@@ -885,7 +891,7 @@ def freshness(
     )
 
 
-@app.command()
+@app.command(help="Find files invisible to mkdocs.\n\nExample: docvet coverage --all")
 def coverage(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -905,7 +911,7 @@ def coverage(
     all_files: AllOption = False,
     files: FilesOption = None,
 ) -> None:
-    """Find files invisible to mkdocs.
+    """Report packages whose missing initializers hide files from mkdocs.
 
     Uses three-tier verbosity: ``--quiet`` suppresses all non-finding
     stderr output, default shows the summary line, ``--verbose`` adds
@@ -947,7 +953,10 @@ def coverage(
     )
 
 
-@app.command()
+@app.command(
+    help="Check mkdocs rendering compatibility. Requires the griffe extra.\n\n"
+    "Example: docvet griffe --all"
+)
 def griffe(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -967,7 +976,7 @@ def griffe(
     all_files: AllOption = False,
     files: FilesOption = None,
 ) -> None:
-    """Check mkdocs rendering compatibility via griffe.
+    """Check mkdocs rendering compatibility using griffe diagnostics.
 
     Input failures are retained in the invocation source cache and reported
     as incomplete analysis with a nonzero exit status.
@@ -1032,9 +1041,12 @@ def griffe(
     )
 
 
-@app.command()
+@app.command(
+    help="Start the LSP server for real-time diagnostics.\n\n"
+    "Requires the lsp extra. Example: docvet lsp"
+)
 def lsp() -> None:
-    """Start the LSP server for real-time diagnostics.
+    """Start the LSP server on stdio for real-time diagnostics.
 
     Launches a Language Server Protocol server on stdio that publishes
     docstring quality diagnostics on file open and save events.
@@ -1054,9 +1066,12 @@ def lsp() -> None:
     start_server()
 
 
-@app.command()
+@app.command(
+    help="Start the MCP server for docstring quality checks.\n\n"
+    "Requires the mcp extra. Example: docvet mcp"
+)
 def mcp() -> None:
-    """Start the MCP server for agentic integration.
+    """Start the MCP server on stdio for agentic integration.
 
     Launches a Model Context Protocol server on stdio that exposes
     docstring quality checks as MCP tools for AI agents.
@@ -1078,7 +1093,10 @@ def mcp() -> None:
     mcp_start_server()
 
 
-@app.command()
+@app.command(
+    help="Scaffold missing docstring sections. Preview changes with --dry-run.\n\n"
+    "Example: docvet fix --dry-run"
+)
 def fix(
     ctx: typer.Context,
     files_pos: FilesArgument = None,
@@ -1102,7 +1120,7 @@ def fix(
     all_files: AllOption = False,
     files: FilesOption = None,
 ) -> None:
-    """Scaffold missing docstring sections.
+    """Scaffold sections reported missing by enrichment.
 
     Input failures are retained in the invocation source cache and reported
     as incomplete analysis with a nonzero exit status; the terminal summary
@@ -1215,7 +1233,10 @@ def fix(
     )
 
 
-@app.command()
+@app.command(
+    help="Show effective configuration and where each value came from.\n\n"
+    "Example: docvet --format json config"
+)
 def config(
     ctx: typer.Context,
     show_defaults: Annotated[
@@ -1226,7 +1247,7 @@ def config(
         ),
     ] = False,
 ) -> None:
-    """Show effective configuration with source annotations.
+    """Show the merged configuration with per-value provenance.
 
     Prints the merged config (user values + defaults) in TOML or JSON
     format. Each value is annotated with ``# (user)`` or
