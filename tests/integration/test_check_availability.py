@@ -7,8 +7,9 @@ project that opts out with ``fail-on-unavailable = false`` still exits
 on stays a quiet skip either way -- and a ``min-coverage`` floor gates
 ``presence`` without ``fail-on`` ever naming it.
 
-Each test drives the installed ``docvet`` console script in a temp git
-repo and asserts on the process exit code and its JSON output.
+Each test drives the ``docvet`` CLI entry point under the current Python
+interpreter in a temp git repo and asserts on the process exit code and
+its JSON output.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import textwrap
 
 import pytest
@@ -95,7 +97,8 @@ def _hide_griffe(tmp_path) -> dict[str, str]:
     Binding ``sys.modules["griffe"]`` to *None* makes
     ``importlib.util.find_spec("griffe")`` return *None*, which is the
     same signal docvet gets from an environment that never installed
-    the extra.
+    the extra. The blocker directory is prepended to any existing
+    ``PYTHONPATH`` so caller-provided import paths remain intact.
 
     Args:
         tmp_path: Directory to hold the generated ``sitecustomize``.
@@ -109,14 +112,19 @@ def _hide_griffe(tmp_path) -> dict[str, str]:
         'import sys\n\nsys.modules["griffe"] = None\n'
     )
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(blocker)
+    existing_pythonpath = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = (
+        f"{blocker}{os.pathsep}{existing_pythonpath}"
+        if existing_pythonpath
+        else str(blocker)
+    )
     return env
 
 
 def _run(repo, *args, env=None):
     """Run the docvet CLI in *repo* and return the completed process."""
     return subprocess.run(
-        ["docvet", *args],
+        [sys.executable, "-c", "from docvet._entry import main; main()", *args],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -692,3 +700,76 @@ class TestPresenceGatedTwice:
         remedy = _run_block(result)["unavailable_checks"][0]["remedy"]
         assert remedy.endswith("or drop presence from fail-on")
         assert "min-coverage" not in remedy
+
+
+class TestRunnerIsolation:
+    """The test helpers bypass PATH lookup and preserve PYTHONPATH."""
+
+    def test_run_ignores_decoy_docvet_on_path(self, repo, tmp_path, monkeypatch):
+        _write_config(repo, fail_on=["griffe"])
+        decoy_dir = tmp_path / "decoy_bin"
+        decoy_dir.mkdir()
+        posix_decoy = decoy_dir / "docvet"
+        posix_decoy.write_text("#!/bin/sh\necho 'decoy docvet invoked' >&2\nexit 99\n")
+        posix_decoy.chmod(0o755)
+        if sys.platform == "win32":
+            (decoy_dir / "docvet.exe").write_text("not a valid win32 executable")
+            (decoy_dir / "docvet.cmd").write_text(
+                "@echo decoy docvet invoked 1>&2\r\n@exit /b 99\r\n"
+            )
+            (decoy_dir / "docvet.bat").write_text(
+                "@echo decoy docvet invoked 1>&2\r\n@exit /b 99\r\n"
+            )
+        existing_path = os.environ.get("PATH", "")
+        monkeypatch.setenv(
+            "PATH",
+            f"{decoy_dir}{os.pathsep}{existing_path}"
+            if existing_path
+            else str(decoy_dir),
+        )
+
+        result = _run(repo, "--format", "json", "check", "--all")
+
+        assert result.returncode == 0
+        assert "decoy docvet invoked" not in result.stderr
+        run = _run_block(result)
+        assert run["status"] == "passed"
+        assert run["unavailable_checks"] == []
+
+    def test_hide_griffe_preserves_existing_pythonpath(
+        self, repo, tmp_path, monkeypatch
+    ):
+        extra_dir = tmp_path / "extra_site"
+        extra_dir.mkdir()
+        (extra_dir / "_docvet_test_sentinel.py").write_text("VALUE = 'ok'\n")
+        monkeypatch.setenv("PYTHONPATH", str(extra_dir))
+
+        env = _hide_griffe(tmp_path)
+
+        entries = env["PYTHONPATH"].split(os.pathsep)
+        assert entries == [str(tmp_path / "griffe_blocker"), str(extra_dir)]
+        probe = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                (
+                    "import importlib.util, _docvet_test_sentinel; "
+                    "assert importlib.util.find_spec('griffe') is None; "
+                    "print(_docvet_test_sentinel.VALUE)"
+                ),
+            ],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        assert probe.returncode == 0
+        assert probe.stdout.strip() == "ok"
+
+    def test_hide_griffe_sets_pythonpath_when_unset(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("PYTHONPATH", raising=False)
+
+        env = _hide_griffe(tmp_path)
+
+        assert env["PYTHONPATH"] == str(tmp_path / "griffe_blocker")
