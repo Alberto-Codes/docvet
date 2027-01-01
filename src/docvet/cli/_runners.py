@@ -4,8 +4,9 @@ Source consumers share decoded documents and failures through SourceCache.
 
 Each ``_run_*`` function reads files, invokes the corresponding check
 module, and returns findings.  The ``_run_fix`` runner additionally
-writes scaffolded sections back to files (or collects diffs in dry-run
-mode).  ``_griffe_unavailability`` is the single source of truth for
+applies inline suppression directives before writing scaffolded sections
+back to files (or collecting diffs in dry-run mode).
+``_griffe_unavailability`` is the single source of truth for
 whether the griffe check can execute at all, and
 ``_presence_unavailability`` the same for a presence gate switched
 off with ``enabled = false`` while ``fail-on`` or a ``min-coverage``
@@ -46,6 +47,7 @@ import docvet.cli as _cli_pkg
 from docvet._git import freshness_unavailability
 from docvet.checks import Finding
 from docvet.checks.presence import PresenceStats
+from docvet.cli._suppression import filter_findings, parse_suppression_directives
 from docvet.config import DocvetConfig
 from docvet.reporting import UnavailableCheck
 from docvet.source import InputError, SourceCache
@@ -569,8 +571,8 @@ def _run_fix(
     """Run the fix pipeline on discovered files.
 
     For each file: runs enrichment to find missing sections, scaffolds
-    them via ``scaffold_missing_sections``, and either writes the result
-    or collects diffs.  In write mode, re-runs enrichment to collect
+    only unsuppressed findings via ``scaffold_missing_sections``, and either
+    writes the result or collects diffs.  In write mode, re-runs enrichment to collect
     scaffold-incomplete findings.  In dry-run mode, collects diffs
     without writing or re-checking. Uses ``_maybe_progressbar`` for
     click-compatible progress display. *sections_scaffolded* counts the
@@ -619,7 +621,9 @@ def _run_fix(
                 str(file_path),
                 style=config.docstring_style,
             )
-            scaffoldable = [f for f in findings if f.rule in RULE_TO_SECTION]
+            suppression = parse_suppression_directives(source, str(file_path))
+            active, _ = filter_findings(findings, str(file_path), suppression)
+            scaffoldable = [f for f in active if f.rule in RULE_TO_SECTION]
             if not scaffoldable:
                 continue
 
