@@ -222,6 +222,52 @@ def test_failed_replacement_encoding_leaves_original_intact(project, monkeypatch
     assert path.read_bytes() == original
 
 
+@pytest.mark.parametrize(
+    "header, directive",
+    [
+        ("", "  # docvet: ignore[missing-raises]"),
+        ("# docvet: ignore-file[missing-raises]\n", ""),
+    ],
+)
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_fix_respects_rule_suppressions(project, header, directive, dry_run):
+    """A suppressed Raises section is not scaffolded in either fix mode."""
+    path = project / "suppressed.py"
+    source = (
+        header
+        + '"""Module."""\n'
+        + f"def check(x):{directive}\n"
+        + '    """Validate the value and hand it back unchanged."""\n'
+        + "    if not x:\n        raise ValueError(x)\n    return x\n"
+    )
+    path.write_text(source)
+    args = ["fix", *(["--dry-run"] if dry_run else []), str(path)]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    output = result.stdout if dry_run else path.read_text()
+    assert "Returns:" in output
+    assert "Raises:" not in output
+    assert "1 sections scaffolded" in result.stderr
+    if dry_run:
+        assert path.read_text() == source
+
+
+def test_fix_respects_blanket_suppression(project):
+    """A blanket ignore must leave the entire docstring unchanged."""
+    path = project / "blanket.py"
+    source = (
+        '"""Module."""\n'
+        "def check(x):  # docvet: ignore\n"
+        '    """Check the value."""\n'
+        "    if not x:\n        raise ValueError(x)\n    return x\n"
+    )
+    path.write_text(source)
+    result = runner.invoke(app, ["fix", str(path)])
+    assert result.exit_code == 0, result.output
+    assert path.read_text() == source
+    assert "No fixes needed" in result.stderr
+
+
 def test_fix_suppression_uses_updated_line_positions(project):
     """Scaffolding earlier docstrings moves later suppression directives."""
     path = project / "shifted.py"
